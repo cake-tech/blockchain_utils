@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:blockchain_utils/utils/utils.dart';
 import 'package:blockchain_utils/bip/address/p2tr_addr.dart';
 import 'package:blockchain_utils/crypto/crypto/cdsa/curve/curves.dart';
@@ -27,6 +29,15 @@ class BitcoinSignerUtils {
 
   /// The base length of the curve associated with the generator.
   static int get baselen => _generator.curve.baselen;
+
+  /// Multiplies the generator by [scalar] as the sum of two random shares.
+  static ProjectiveECCPoint _multiplyInShares(BigInt scalar) {
+    final random = math.Random.secure();
+    final share = BigintUtils.fromBytes(
+        List.generate(baselen, (_) => random.nextInt(256)));
+    return (_generator * share + _generator * ((scalar - share) % _order))
+        as ProjectiveECCPoint;
+  }
 
   /// Calculates a private tweak for a given secret and tweak value.
   ///
@@ -194,7 +205,7 @@ class BitcoinSigner {
       throw const MessageException(
           'Failure. This happens only with negligible probability.');
     }
-    final R = (Curves.generatorSecp256k1 * k0);
+    final R = BitcoinSignerUtils._multiplyInShares(k0);
     BigInt k = k0;
     if (R.y.isOdd) {
       k = BitcoinSignerUtils._order - k;
